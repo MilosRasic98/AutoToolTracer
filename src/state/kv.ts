@@ -14,7 +14,7 @@
  * as a key part, and prefix scans (`childKeys`) only return keys that are DIRECT children of the
  * prefix, so one id can never reach into another's keys ("p" versus "p/q").
  *
- * EPHEMERAL SESSIONS (`?demo=1`, `?sample=1`) run on a private in-memory store, so they can use
+ * EPHEMERAL SESSIONS (`?demo=1`, `?sample=1`, `?example=1`) run on a private in-memory store, so they can use
  * every feature without ever reading, writing or clearing what the browser has stored.
  */
 import { del, get, keys, set } from 'idb-keyval';

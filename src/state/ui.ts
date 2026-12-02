@@ -79,6 +79,8 @@ export interface UiState {
   toasts: Toast[];
   /** true while the stored project is being restored at start-up */
   restoring: boolean;
+  /** a long download is running: the busy veil shows this text (null = none) */
+  busyNote: string | null;
   /** bumped to ask the 2D canvas / 3D preview to re-fit their view */
   fitNonce: number;
   /** 3D camera preset request */
@@ -125,6 +127,7 @@ export const useUi = create<UiState>()((set, get) => ({
   photoErrors: {},
   toasts: [],
   restoring: false,
+  busyNote: null,
   fitNonce: 0,
   camPreset: { name: 'iso', nonce: 0 },
   set: (patch) => set(patch),

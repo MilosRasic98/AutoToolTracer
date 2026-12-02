@@ -8,7 +8,8 @@ import { deleteProject, duplicateProject, openProject, projectKindLabel, renameP
 import { isEphemeralSession, isStorageFallback } from '@/state/kv';
 import { useUi } from '@/state/ui';
 import { Button, ConfirmIconButton, Dialog, IconButton, Note, TextField } from '../components/controls';
-import { exportProjectToFile, formatWhen, importProjectFromPicker, libraryTry, trySample } from './projectUi';
+import { EXAMPLE_PROJECT_SIZE_TEXT } from '@/state/exampleProject';
+import { exportProjectToFile, formatWhen, importProjectFromPicker, libraryTry, tryExample, trySample } from './projectUi';
 
 /**
  * The layout as a small drawing: the grid, the placed tools and features, and in a drawer the
@@ -170,10 +171,16 @@ export function ProjectsDialog() {
               <Button icon="wand" onClick={() => void trySample()}>
                 Try the sample photo
               </Button>
+              <Button icon="drawer" onClick={() => void tryExample()}>
+                Open the example drawer
+              </Button>
               <Button icon="upload" onClick={() => void importProjectFromPicker()}>
                 Import from file…
               </Button>
             </div>
+            <p style={{ fontSize: 12 }}>
+              The example drawer is a real 20 x 10 drawer with 23 tools, ready to look around in. It is a {EXAMPLE_PROJECT_SIZE_TEXT} download.
+            </p>
           </div>
         ) : (
           <ul className="project-list">
@@ -186,7 +193,7 @@ export function ProjectsDialog() {
           {isStorageFallback()
             ? 'This browser is not storing anything for the app: projects exist only until the tab closes. Export them to files.'
             : isEphemeralSession()
-              ? 'This is a demo session: nothing here is stored. Open the app without ?sample / ?demo to work on your own projects.'
+              ? 'This is a demo session: nothing here is stored. Open the app without ?sample, ?demo or ?example to work on your own projects.'
               : 'Projects are saved automatically in this browser, for this address only (another browser, or the same app at another address, has its own list). Export a project to a file to move it or to keep a backup.'}
         </div>
       </div>

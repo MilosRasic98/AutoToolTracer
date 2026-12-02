@@ -1,5 +1,6 @@
 /** Things several project views do: run a library operation with error reporting, file pickers, quick start. */
 import { loadSamplePhoto } from '@/state/actions';
+import { EXAMPLE_PROJECT_SIZE_TEXT, findExampleProject, openExampleProject } from '@/state/exampleProject';
 import { createProject, exportProject, importProjectFile, uniqueName, useLibrary } from '@/state/library';
 import { startingSettings, usePrefs } from '@/state/prefs';
 import { downloadBytes, pickFile } from '@/state/projectFile';
@@ -52,6 +53,24 @@ export async function ensureProjectOpen(name = 'Untitled holder'): Promise<boole
 /** The sample photo in a project of its own (or in the open one). */
 export async function trySample(): Promise<void> {
   if (await ensureProjectOpen('Sample: pliers')) await loadSamplePhoto();
+}
+
+/**
+ * "Open the example drawer": open the example project, downloading and importing it first when
+ * the library does not have it yet. The busy veil names the download while it runs.
+ */
+export async function tryExample(): Promise<boolean> {
+  const ui = useUi.getState();
+  const downloading = !findExampleProject(useLibrary.getState().projects);
+  if (downloading) ui.set({ busyNote: `Downloading the example drawer (${EXAMPLE_PROJECT_SIZE_TEXT})…` });
+  try {
+    const id = await libraryTry('The example drawer could not be opened', () => openExampleProject());
+    if (!id) return false;
+    useUi.getState().set({ projectsOpen: false, newProjectOpen: false, view: 'workbench' });
+    return true;
+  } finally {
+    if (downloading) useUi.getState().set({ busyNote: null });
+  }
 }
 
 const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

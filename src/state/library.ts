@@ -1016,9 +1016,12 @@ export async function exportProject(id: string): Promise<{ fileName: string; byt
  * (importing the same file twice gives two projects), when it is the id reserved for the legacy
  * import (every migrated project carries it; a file must never be mistaken for that import), and
  * when it is not a safe key part at all (`unpackProjectFile` has already replaced those).
+ *
+ * `opts.name` replaces the name stored in the file (made unique in the library all the same).
  */
-export async function importProjectFile(file: Blob): Promise<string> {
+export async function importProjectFile(file: Blob, opts: { name?: string } = {}): Promise<string> {
   const unpacked = unpackProjectFile(new Uint8Array(await file.arrayBuffer()));
+  if (opts.name !== undefined) unpacked.project.name = cleanProjectName(opts.name, unpacked.project.name);
   return whileBusy(async () => {
     await saveBeforeLeaving();
     const project = await enqueue(async () => {

@@ -1,12 +1,14 @@
 /**
  * Application shell: top bar, sidebar (the open project, photos, tools), the two working views
  * (Photo, Workbench), the inspector, the dialogs (projects, new project, tool vault, export),
- * global shortcuts, drag-and-drop, and start-up (project library, `?sample=1`, `?demo=1`).
+ * global shortcuts, drag-and-drop, and start-up (project library, `?sample=1`, `?demo=1`,
+ * `?example=1`).
  * `?diag=1` shows the WASM diagnostics view instead.
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { addPhotoFiles, autoAlignTool, deleteFingerCutout, loadDemo, loadSamplePhoto } from '@/state/actions';
 import { startDetection } from '@/state/detection';
+import { EXAMPLE_PROJECT_SIZE_TEXT } from '@/state/exampleProject';
 import { canRedo, canUndo } from '@/state/history';
 import { duplicateSelected, flipSelected, nudgeSelected, removeSelected, rotateSelected, rotateSelectedQuarter } from '@/state/items';
 import { setEphemeralSession } from '@/state/kv';
@@ -24,7 +26,7 @@ import { PhotoView } from './photo/PhotoView';
 import { NewProjectDialog } from './project/NewProjectDialog';
 import { ProjectSettings } from './project/ProjectSettings';
 import { ProjectsDialog } from './project/ProjectsDialog';
-import { ensureProjectOpen, exportProjectToFile, importProjectFromPicker, libraryTry, trySample } from './project/projectUi';
+import { ensureProjectOpen, exportProjectToFile, importProjectFromPicker, libraryTry, tryExample, trySample } from './project/projectUi';
 import { pickPhotoFiles, Sidebar } from './Sidebar';
 import { VaultDialog } from './vault/VaultDialog';
 import { PresetPicker } from './workbench/AddMenu';
@@ -47,6 +49,11 @@ function isTyping(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
+/** A project switch or a long download is running behind the busy veil: keys and drops are ignored. */
+function inputBlocked(): boolean {
+  return useLibrary.getState().busy || useUi.getState().busyNote !== null;
+}
+
 let bootPromise: Promise<void> | null = null;
 
 /**
@@ -55,14 +62,16 @@ let bootPromise: Promise<void> | null = null;
  * Normal session: read the preferences and the vault, then the project library (which imports
  * the pre-library autosave the first time) and open the project that was open last.
  * `?demo=1` / `?sample=1`: an ephemeral session on in-memory storage, with a project of its own;
- * nothing the browser has stored is read, written or cleared.
+ * nothing the browser has stored is read, written or cleared. `?example=1`: the same kind of
+ * session, with the bundled example drawer downloaded and opened on the workbench.
  */
 function boot(): Promise<void> {
   bootPromise ??= (async () => {
     const q = params();
     const demo = q.get('demo') === '1';
     const sample = q.get('sample') === '1';
-    if (demo || sample) setEphemeralSession(true);
+    const example = !demo && !sample && q.get('example') === '1';
+    if (demo || sample || example) setEphemeralSession(true);
     useUi.getState().set({ restoring: true });
     try {
       // The library decides first where this session's data lives (the browser, or memory when the
@@ -76,6 +85,8 @@ function boot(): Promise<void> {
         );
         if (demo) loadDemo();
         if (sample) await loadSamplePhoto();
+      } else if (example) {
+        await tryExample();
       } else if (res.importedLegacy) {
         useUi.getState().toast(`Your project from before is now "${getProject().name}" in the project library. Click its name to rename it.`);
       }
@@ -167,13 +178,14 @@ function ProjectMenu({ onClose }: { onClose: () => void }) {
     </button>
   );
   return (
-    <div className="popover menu" ref={ref} role="menu" style={{ right: 'auto', left: 0 }}>
+    <div className="popover menu" ref={ref} role="menu" style={{ right: 'auto', left: 0, width: 'max-content', minWidth: 200 }}>
       {item('swap', 'Projects…', () => ui.set({ projectsOpen: true }))}
       {item('file', 'New project…', () => ui.set({ newProjectOpen: true }))}
       {item('gear', 'Project settings', () => ui.set({ inspectorPanel: 'project', view: 'workbench' }), !openId)}
       <div className="menu-sep" />
       {item('folder', 'Import from file…', () => void importProjectFromPicker())}
       {item('save', 'Export to file', () => void (openId && exportProjectToFile(openId)), !openId)}
+      {item('drawer', 'Open the example drawer', () => void tryExample())}
       <div className="menu-sep" />
       {item('vault', 'Tool vault…', () => ui.set({ vaultOpen: true }))}
     </div>
@@ -270,6 +282,8 @@ function StorageBanner() {
   );
 }
 
+const EXAMPLE_HINT = `A real drawer to look around in: 20 x 10 grid units, 23 tools from 20 photos. A ${EXAMPLE_PROJECT_SIZE_TEXT} download.`;
+
 function Welcome() {
   const drawer = useProjectStore((s) => s.project.kind === 'drawer');
   return (
@@ -286,6 +300,9 @@ function Welcome() {
           </Button>
           <Button icon="wand" onClick={() => void trySample()}>
             Try the sample photo
+          </Button>
+          <Button icon="drawer" onClick={() => void tryExample()} tip={EXAMPLE_HINT}>
+            Open the example drawer
           </Button>
           <Button icon="vault" onClick={() => useUi.getState().set({ vaultOpen: true })}>
             Add tools from the vault
@@ -332,6 +349,7 @@ function Shell() {
   const libraryReady = useLibrary((s) => s.ready);
   const openId = useLibrary((s) => s.openId);
   const libraryBusy = useLibrary((s) => s.busy);
+  const busyNote = useUi((s) => s.busyNote);
   const [dropping, setDropping] = useState(false);
   const inspectorRef = useRef<HTMLElement>(null);
 
@@ -387,8 +405,8 @@ function Shell() {
       const store = useProjectStore.getState();
       const lib = useLibrary.getState();
       const mod = e.ctrlKey || e.metaKey;
-      // Dialogs own the keyboard; so does a project switch in progress.
-      if (ui.exportOpen || anyDialogOpen() || lib.busy || !lib.openId) return;
+      // Dialogs own the keyboard; so does a project switch or download in progress.
+      if (ui.exportOpen || anyDialogOpen() || inputBlocked() || !lib.openId) return;
       if (mod && (e.key === 'z' || e.key === 'Z')) {
         if (isTyping(e.target)) return;
         e.preventDefault();
@@ -491,6 +509,7 @@ function Shell() {
       e.preventDefault();
       depth = 0;
       setDropping(false);
+      if (inputBlocked()) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
       const say = (err: unknown) => useUi.getState().toast(err instanceof Error ? err.message : String(err), 'error');
       const vaultFile = files.find((f) => /\.gttvault$/i.test(f.name));
@@ -585,12 +604,12 @@ function Shell() {
       {presetPicker && openId && <PresetPicker kind={presetPicker} />}
       {restoring && (
         <div className="busy-veil solid" role="status">
-          <span className="spinner" /> Opening your projects…
+          <span className="spinner" /> {busyNote ?? 'Opening your projects…'}
         </div>
       )}
-      {libraryBusy && !restoring && (
+      {(libraryBusy || busyNote) && !restoring && (
         <div className="busy-veil" role="status">
-          <span className="spinner" /> Working…
+          <span className="spinner" /> {busyNote ?? 'Working…'}
         </div>
       )}
       {dropping && <div className="drop-overlay">Drop photos to add them, or a .gtt project file to import it</div>}

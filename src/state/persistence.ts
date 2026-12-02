@@ -9,7 +9,7 @@
  *   './vault'        the tool vault
  *   './prefs'        app-level preferences
  *
- * EPHEMERAL SESSIONS (`?demo=1`, `?sample=1`) never read, write or clear anything the browser
+ * EPHEMERAL SESSIONS (`?demo=1`, `?sample=1`, `?example=1`) never read, write or clear anything the browser
  * has stored: they run on an in-memory store.
  *
  * Known limit: two tabs of the app with the SAME project open overwrite each other's saves of
