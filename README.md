@@ -1,5 +1,6 @@
 # AutoToolTracer
 
+![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-yellow.svg)
 ![Status](https://img.shields.io/badge/Status-Working-green)
 ![Platform](https://img.shields.io/badge/Platform-Web_browser-blue)
 ![Language-TypeScript](https://img.shields.io/badge/Language-TypeScript-blue)
@@ -90,5 +91,9 @@ It is a static web app made with Vite, React and TypeScript. The image processin
 | `npm test`        | Run all the tests                                      |
 
 The built `dist/` folder works from any web server and any sub-path, but not when it is opened directly as a file. Every push to `main` builds the app and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`).
+
+## License
+
+This project is open-source and released under the GPL-3.0 license. You can find the full text in the [LICENSE](LICENSE) file.
 
 If you have any questions or comments, feel free to contact me!
