@@ -1,0 +1,8 @@
+node_modules/
+dist/
+samples/output/
+.npm/
+*.local
+.DS_Store
+*.tsbuildinfo
+coverage/
